@@ -22,6 +22,10 @@ builder.Services.AddApplication();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Output caching — enabled here, but only responses with an [OutputCache]
+// attribute are actually cached (currently the public Games GETs).
+builder.Services.AddOutputCache();
+
 // 2. JWT settings
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]!);
@@ -229,6 +233,9 @@ app.UseCors("DefaultCors");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// Must come after CORS + auth and before endpoints, otherwise cached
+// responses could cross user contexts (docs requirement).
+app.UseOutputCache();
 app.MapControllers();
 
 app.Run();

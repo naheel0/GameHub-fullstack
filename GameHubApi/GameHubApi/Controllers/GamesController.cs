@@ -2,6 +2,7 @@
 using GameHub.Application.Resources;
 using GameHub.Application.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace GameHubApi.Controllers
 {
@@ -17,6 +18,9 @@ namespace GameHubApi.Controllers
             _gameService = gameService;
             _getGamesHandler = getGamesHandler;
         }
+        // Catalog: 5-min server cache; varies by every query key (page/search/sort).
+        // Tag "games" lets AdminGamesController invalidate on writes.
+        [OutputCache(Duration = 300, VaryByQueryKeys = new[] { "*" }, Tags = new[] { "games" })]
         [HttpGet]
         public async Task<IActionResult> GetGames([FromQuery] QueryParameters query)
         {
@@ -40,6 +44,8 @@ namespace GameHubApi.Controllers
 
             return StatusCode(statusCode, response);
         }
+        // Detail: id is part of the route path, so the cache key varies by id.
+        [OutputCache(Duration = 300, Tags = new[] { "games" })]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {

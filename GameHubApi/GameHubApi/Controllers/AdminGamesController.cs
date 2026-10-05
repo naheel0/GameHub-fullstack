@@ -4,6 +4,7 @@ using GameHub.Application.DTOs.Games;
 using GameHub.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace GameHub.Api.Controllers
 {
@@ -15,12 +16,19 @@ namespace GameHub.Api.Controllers
     {
         private readonly IGameService _gameService;
         private readonly IFileStorageService _storage;
+        private readonly IOutputCacheStore _outputCache;
 
-        public AdminGamesController(IGameService gameService, IFileStorageService storage)
+        public AdminGamesController(IGameService gameService, IFileStorageService storage, IOutputCacheStore outputCache)
         {
             _gameService = gameService;
             _storage = storage;
+            _outputCache = outputCache;
         }
+
+        // ponytail: tag "games" matches [OutputCache(Tags = ...)] on the public
+        // Games GETs — writes drop those entries so the storefront shows them now.
+        private ValueTask InvalidateCatalogAsync() =>
+            _outputCache.EvictByTagAsync("games", HttpContext.RequestAborted);
 
         [HttpPost]
         [Consumes("multipart/form-data")]
@@ -68,6 +76,7 @@ namespace GameHub.Api.Controllers
             };
 
             var game = await _gameService.CreateGameAsync(request);
+            await InvalidateCatalogAsync();
             return CreatedAtAction(nameof(GetGame), new { id = game.Id }, game);
         }
 
@@ -126,6 +135,7 @@ namespace GameHub.Api.Controllers
             };
 
             var game = await _gameService.UpdateGameAsync(id, request);
+            await InvalidateCatalogAsync();
             return Ok(game);
         }
 
@@ -140,6 +150,7 @@ namespace GameHub.Api.Controllers
         public async Task<IActionResult> DeleteGame(int id)
         {
             await _gameService.DeleteGameAsync(id);
+            await InvalidateCatalogAsync();
             return NoContent();
         }
     }

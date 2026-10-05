@@ -1,9 +1,11 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace GameHub.Infrastructure.Migrations
 {
+    // EF silently skips Migration subclasses without this attribute â€” it never
+    // applied anywhere until it was noticed via the fresh-DB migration history.
     public partial class CreateGetUserDetailProc : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -33,3 +35,4 @@ END
         }
     }
 }
+

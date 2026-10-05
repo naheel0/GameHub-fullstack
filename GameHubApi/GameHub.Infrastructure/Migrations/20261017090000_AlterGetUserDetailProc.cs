@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -6,12 +6,11 @@ namespace GameHub.Infrastructure.Migrations
 {
     /// <summary>
     /// Users.Role and Users.AccountStatus are int columns, but AdminUserDetailDto
-    /// Role/Status are strings ("Admin"/"User", "Active"/"Blocked") — the original
+    /// Role/Status are strings ("Admin"/"User", "Active"/"Blocked") â€” the original
     /// proc returned the raw ints, so detail reads could not materialize. Map the
     /// enum integers to their wire names right in the proc (Role: User=0, Admin=1;
     /// AccountStatus: Active=0, Blocked=1, per GameHub.Domain.Enums).
     /// </summary>
-    [Microsoft.EntityFrameworkCore.Migrations.Migration("20261017090000_AlterGetUserDetailProc")]
     public partial class AlterGetUserDetailProc : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -58,3 +57,4 @@ END
         }
     }
 }
+
