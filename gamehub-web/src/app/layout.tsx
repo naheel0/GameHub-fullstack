@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   description:
     "Every GameHub title, rating and price in rupees — search, compare and find your next game.",
   // A self-referencing canonical so every page states its authoritative URL
-  // even if NEXT_PUBLIC_SITE_URL is ever missing at deploy.
+  // even if SITE_URL is ever missing at deploy.
   alternates: { canonical: SITE_URL },
   openGraph: {
     type: "website",
