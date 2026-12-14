@@ -76,6 +76,16 @@ export default function Footer() {
               Source on GitHub
               {lean}
             </a>
+            {/* rel="author" names the site's builder and gives the portfolio a
+                crawlable link from a property on the same domain. */}
+            <a
+              href="https://www.naheel.me/projects/gamehub"
+              rel="author"
+              className={`${FOOT_LINK} mt-2 inline-block text-sm`}
+            >
+              Built by Naheel
+              {lean}
+            </a>
           </div>
 
           <Column title="Store">
