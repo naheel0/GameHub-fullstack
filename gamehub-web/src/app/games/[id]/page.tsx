@@ -12,9 +12,17 @@ import { fetchAllGames, fetchGame } from "@/lib/api";
 type Props = { params: Promise<{ id: string }> };
 
 /** Prerender the live catalog's ids at build (cached list, one fetch);
- *  titles added later render on demand via dynamicParams. */
+ *  titles added later render on demand via dynamicParams.
+ *
+ *  Under Cache Components (Next 16.5+) this must return at least one entry, and
+ *  the catalog fetch returns null whenever the backend is down. The placeholder
+ *  names only ids the backend does not know, so the forced prerender calls
+ *  notFound() rather than rendering a real title — a backend outage can no
+ *  longer fail the whole build. Real ids render on demand via dynamicParams.
+ */
 export async function generateStaticParams() {
   const games = (await fetchAllGames()) ?? [];
+  if (games.length === 0) return [{ id: "0" }, { id: "-1" }];
   return games.map((g) => ({ id: String(g.id) }));
 }
 

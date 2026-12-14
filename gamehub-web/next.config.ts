@@ -37,6 +37,9 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Set by the Next.js security upgrade to 16.5.1, which resolves the
+    // advisories affecting 16.4.0.
+    agentUpgrade: "security",
     serverActions: {
       // default 1MB clips real cover art — multipart overhead lives inside this cap
       bodySizeLimit: "4mb",
