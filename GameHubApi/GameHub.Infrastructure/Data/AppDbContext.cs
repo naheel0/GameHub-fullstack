@@ -1,5 +1,4 @@
 ﻿using GameHub.Application.Common.interfaces;
-using GameHub.Application.DTOs.Admin;
 using GameHub.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -18,8 +17,6 @@ namespace GameHub.Infrastructure.Data
         public DbSet<CartItem> CartItems { get; set; }
         public DbSet<WishlistItem> WishlistItems { get; set; }
         public DbSet<Payment> Payments { get; set; }
-        // Keyless DbQuery for mapping stored-proc result
-        public DbSet<AdminUserDetailDto> AdminUserDetails { get; set; }
         public DbSet<OrderItem> OrderItems { get; set; }
         public DbSet<BlacklistedToken> BlacklistedTokens { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -40,31 +37,30 @@ namespace GameHub.Infrastructure.Data
             //-------------USER-----------
             modelBuilder.Entity<User>(entity =>
             {
-                entity.ToTable(tb => tb.UseSqlOutputClause(false));
                 entity.Property(u => u.FirstName).HasMaxLength(50);
                 entity.Property(u => u.LastName).HasMaxLength(50);
                 entity.Property(u => u.Phone).HasMaxLength(15);
+                // matches the 256 bound the UniqueUserEmail migration applied on
+                // SQL Server; validators cap registrations at the same length
+                entity.Property(u => u.Email).HasMaxLength(256);
                 entity.Property(u => u.PasswordHash).IsRequired();
                 // Note: No global query filter — related entities (Address, CartItem, Purchase,
                 // RefreshToken, WishlistItem) do not share the same soft-delete filter, which
                 // would cause EF Core relationship warnings. Soft delete is handled explicitly
-                // in services and stored procedures instead.
+                // in services instead.
             });
             //-----------GAMES--------------
             modelBuilder.Entity<Game>(entity =>
             {
-                entity.ToTable(tb => tb.UseSqlOutputClause(false));
                 entity.Property(g => g.Name).HasMaxLength(200).IsRequired();
                 entity.Property(g => g.Genre).HasMaxLength(100);
                 entity.Property(g => g.Platform).HasMaxLength(100);
-                entity.Property(g => g.Price).HasColumnType("decimal(10,2)");
                 entity.Property(g => g.Price).HasPrecision(10, 2);
                 entity.Property(g => g.Trailer).HasMaxLength(500);
                 entity.Property(g => g.Image)
                       .HasConversion(
                           v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
                           v => System.Text.Json.JsonSerializer.Deserialize<List<string>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new())
-                      .HasColumnType("nvarchar(max)")
                       .Metadata.SetValueComparer(stringListComparer);
                 entity.Property(g => g.Rating).HasPrecision(3, 1).HasDefaultValue(0);
                 entity.HasQueryFilter(g => !g.IsDeleted);
@@ -101,9 +97,9 @@ namespace GameHub.Infrastructure.Data
                         value => value.ToString(),
                         value => Enum.Parse<Domain.Enums.PaymentMethod>(value, true)))
                     .HasMaxLength(20);
-                entity.Property(p => p.SubTotal).HasColumnType("decimal(10,2)");
-                entity.Property(p => p.Tax).HasColumnType("decimal(10,2)");
-                entity.Property(p => p.Total).HasColumnType("decimal(10,2)");
+                entity.Property(p => p.SubTotal).HasPrecision(10, 2);
+                entity.Property(p => p.Tax).HasPrecision(10, 2);
+                entity.Property(p => p.Total).HasPrecision(10, 2);
 
                 entity.HasOne(p => p.user)
           .WithMany(u => u.PurchaseHistory)
@@ -132,9 +128,8 @@ namespace GameHub.Infrastructure.Data
                       .HasConversion(
                           v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
                           v => System.Text.Json.JsonSerializer.Deserialize<List<string>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new())
-                      .HasColumnType("nvarchar(max)")
                       .Metadata.SetValueComparer(stringListComparer);
-                    ci.Property(c => c.Price).HasColumnType("decimal(10,2)");
+                    ci.Property(c => c.Price).HasPrecision(10, 2);
                     ci.HasOne(c => c.User)
                       .WithMany(u => u.CartItems)
                       .HasForeignKey(c => c.UserId)
@@ -148,7 +143,7 @@ namespace GameHub.Infrastructure.Data
                     wi.HasKey(w => w.Id);
                     wi.Property(w => w.GameName).HasMaxLength(200);
                     wi.Property(w => w.ImageUrl).HasMaxLength(500);
-                    wi.Property(w => w.Price).HasColumnType("decimal(10,2)");
+                    wi.Property(w => w.Price).HasPrecision(10, 2);
                     wi.HasOne(w => w.User)
                       .WithMany(u => u.WishlistItems)
                       .HasForeignKey(w => w.UserId)
@@ -162,13 +157,6 @@ namespace GameHub.Infrastructure.Data
                     entity.Property(b => b.Expires).IsRequired();
                 });
 
-                // Keyless mapping for AdminUserDetailDto used by FromSqlRaw
-                modelBuilder.Entity<AdminUserDetailDto>(eb =>
-                {
-                    eb.HasNoKey();
-                    eb.ToView(null);
-                    eb.Property(a => a.TotalSpent).HasPrecision(18, 2);
-                });
                 modelBuilder.Entity<Payment>(entity =>
                 {
                     entity.ToTable("Payments");
@@ -177,7 +165,7 @@ namespace GameHub.Infrastructure.Data
                     entity.Property(p => p.RazorpayPaymentId).HasMaxLength(50);
                     entity.Property(p => p.RazorpaySignature).HasMaxLength(200);
                     entity.Property(p => p.Currency).HasMaxLength(3);
-                    entity.Property(p => p.Amount).HasColumnType("decimal(10,2)");
+                    entity.Property(p => p.Amount).HasPrecision(10, 2);
 
                     entity.HasOne(p => p.Purchase)
                         .WithOne(p => p.Payment)
@@ -187,7 +175,7 @@ namespace GameHub.Infrastructure.Data
 
                 modelBuilder.Entity<OrderItem>(entity =>
                 {
-                    entity.Property(o => o.Price).HasColumnType("decimal(10,2)").HasPrecision(10, 2);
+                    entity.Property(o => o.Price).HasPrecision(10, 2);
                 });
             });
 

@@ -4,10 +4,13 @@
 [![Coverage](https://img.shields.io/badge/coverage-90%2B%25-2ea44f)](https://github.com/naheel0/GameHub-fullstack/actions)
 [![License](https://img.shields.io/badge/license-MIT-green)](#license)
 [![Stars](https://img.shields.io/github/stars/naheel0/GameHub-fullstack?style=flat&logo=github)](https://github.com/naheel0/GameHub-fullstack/stargazers)
-[![Frontend](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61DAFB?logo=react&logoColor=white)](./Frontend)
+[![Frontend](https://img.shields.io/badge/frontend-Next.js%2016-000000?logo=nextdotjs&logoColor=white)](./Frontend)
 [![Backend](https://img.shields.io/badge/backend-.NET%208-512BD4?logo=.net&logoColor=white)](./GameHubApi)
+[![Portfolio](https://img.shields.io/badge/portfolio-naheel.me-ff2d55)](https://naheel.me)
 
-> A polished full-stack e-commerce showcase for discovering games, managing carts, and completing secure payment-backed checkout flows.
+> A polished full-stack e-commerce showcase for discovering games, managing carts, and completing secure payment-backed checkout flows — one EF Core model that runs on **SQL Server or PostgreSQL**, switched by configuration only.
+
+> Built by [naheel.me](https://naheel.me).
 
 ![GameHub cover](./docs/images/Cover.png)
 
@@ -37,7 +40,7 @@
 
 ## Project Overview
 
-**GameHub** is a full-stack e-commerce application focused on product browsing, cart management, checkout, user authentication, order handling, and payment verification. It is structured as a monorepo with a React frontend and a .NET 8 backend split into application, domain, infrastructure, and API layers.
+**GameHub** is a full-stack e-commerce application focused on product browsing, cart management, checkout, user authentication, order handling, and payment verification. It is structured as a monorepo with a Next.js (App Router) frontend and a .NET 8 backend split into application, domain, infrastructure, and API layers.
 
 The project is designed as a solo showcase piece: the goal is not just to make a store work, but to demonstrate the architectural decisions, security considerations, and UI polish that separate a demo from a production-minded product.
 
@@ -52,7 +55,7 @@ The project also reflects my learning goals as an engineer: keep the frontend re
 If deployed, use the details below:
 
 - Live demo: https://game-hub-fullstack.vercel.app
-- API docs: https://localhost:7023/swagger
+- API docs: https://gamehub1-hsdtbxdcfvfva3fw.centralindia-01.azurewebsites.net/swagger
 - Test user email: demo@gamehub.dev
 - Test user password: Password123!
 
@@ -85,7 +88,7 @@ If deployed, use the details below:
 - Role-based authorization for protected admin routes.
 - Razorpay payment integration with signature verification.
 - Transactional checkout flow to keep order and payment state consistent.
-- Entity Framework Core persistence with SQL Server.
+- Entity Framework Core persistence with SQL Server or PostgreSQL behind one model.
 - FluentValidation for request validation.
 - Centralized exception handling and structured API errors.
 - Swagger/OpenAPI documentation for the backend.
@@ -117,15 +120,16 @@ Add your own assets here to make the README feel real and product-focused.
 
 | Layer | Tech | Why I Chose It |
 |---|---|---|
-| Frontend | React 19 | Fast component model, strong ecosystem, and a great fit for a dynamic storefront. |
-| Build Tool | Vite | Lightweight dev server and fast production builds. |
-| Styling | Tailwind CSS | Rapid UI composition with consistent spacing and responsive design. |
-| UI Enhancements | MUI, Framer Motion, Lucide, React Icons | Helps deliver a polished interface with motion, icons, and accessible components. |
-| Routing | React Router | Clear client-side navigation for storefront and admin flows. |
+| Frontend | Next.js 16 (React 19) | Server components and route handlers keep API traffic server-side, so tokens never reach the browser. |
+| Build Tool | Turbopack | Fast dev server and production builds built into Next.js. |
+| Styling | Tailwind CSS 4 | Rapid UI composition with consistent spacing and responsive design. |
+| UI Enhancements | GSAP, Motion, Three.js, Phosphor Icons | Polished motion, 3D accents, and consistent iconography. |
+| Routing | Next.js App Router | Server-rendered storefront/admin routes plus a `/admin` session gate in `src/proxy.ts`. |
 | Backend | ASP.NET Core 8 | Strong performance, typed APIs, and excellent support for production services. |
 | Data Access | Entity Framework Core | Clean database interaction and migration support. |
 | Validation | FluentValidation | Keeps API contracts strict and expressive. |
-| Database | SQL Server | Reliable relational storage for orders, users, carts, and payments. |
+| Database | SQL Server or PostgreSQL | One EF Core model, two providers, picked by configuration. |
+| Testing | xUnit + real databases | Provider portability suite runs every scenario on SQL Server and PostgreSQL. |
 | Auth | JWT + HTTP-only cookies | Stateless auth with better XSS resistance than localStorage-based tokens. |
 | Payments | Razorpay | Clean payment-link flow and signature verification for checkout security. |
 | Media | Cloudinary | Makes product image handling simpler and more scalable. |
@@ -136,9 +140,9 @@ Add your own assets here to make the README feel real and product-focused.
 
 ```mermaid
 flowchart LR
-    U[Customer / Admin] --> F[Frontend<br/>React + Vite]
+    U[Customer / Admin] --> F[Frontend<br/>Next.js App Router]
     F -->|HTTPS JSON| A[Backend API<br/>ASP.NET Core 8]
-    A --> D[(SQL Server)]
+    A --> D[(SQL Server / PostgreSQL)]
     A --> C[Cloudinary]
     A --> P[Razorpay]
     A --> S[JWT Cookie Auth]
@@ -188,9 +192,9 @@ sequenceDiagram
 
 ### Prerequisites
 
-- Node.js 18+ and npm
+- Node.js 20.9+ and npm (Next.js 16 minimum)
 - .NET SDK 8.0
-- SQL Server or SQL Server LocalDB
+- SQL Server / LocalDB, or PostgreSQL 14+ (the API supports both)
 - Razorpay test account
 - Cloudinary account
 - Git
@@ -212,6 +216,42 @@ dotnet run --project GameHubApi/GameHubApi/GameHubApi.csproj
 
 The API runs at `https://localhost:7023` or `http://localhost:5177` in development, and Swagger opens automatically.
 
+### Database Providers (SQL Server / PostgreSQL)
+
+Both providers are compiled in. One `AppDbContext`, one set of entities, repositories and business logic; the provider is picked from configuration only - no code change, no separate build.
+
+| Setting | Values |
+|---|---|
+| `Database__Provider` | `SqlServer` (default) or `Postgres` |
+| `ConnectionStrings__DefaultConnection` | SQL Server connection string |
+| `ConnectionStrings__PostgresConnection` | PostgreSQL (Neon) connection string; falls back to `DefaultConnection` |
+
+Switch a running deployment by changing those two variables. Migrations are applied at startup from the provider's own history:
+
+- SQL Server: `GameHub.Infrastructure/Migrations`
+- PostgreSQL: `GameHub.Infrastructure.Migrations.Postgres`
+
+Adding a migration goes to the matching project:
+
+```bash
+# SQL Server (default provider, nothing to set)
+dotnet ef migrations add MyChange --project GameHub.Infrastructure --startup-project GameHubApi
+
+# PostgreSQL
+# Database__Provider=Postgres
+dotnet ef migrations add MyChange --project GameHub.Infrastructure.Migrations.Postgres --startup-project GameHubApi
+```
+
+Both databases stay compatible because the model avoids provider-specific SQL: decimal precision instead of `decimal(10,2)`/`numeric`, `ToJson()` for the shipping address, `ExecutionStrategy` wrapping for checkout/payment transactions, and case-insensitive email checks expressed as `ToLower()` on both sides.
+
+Integration tests run the same scenarios against both providers (20 tests, skipped unless a server is configured):
+
+```bash
+# GAMEHUB_TEST_SQLSERVER=Server=(localdb)\MSSQLLocalDB;Database=master;Trusted_Connection=True;
+# GAMEHUB_TEST_POSTGRES=Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres
+dotnet test GameHubApi/GameHub.Infrastructure.Tests
+```
+
 ### Frontend Setup
 
 ```bash
@@ -220,7 +260,27 @@ npm install
 npm run dev
 ```
 
-The frontend runs at `http://localhost:5173`.
+The frontend runs at `http://localhost:3000` (Next.js). Point it at your local API by creating `Frontend/.env.local` (gitignored):
+
+```bash
+BACKEND_API_URL=http://localhost:5177
+```
+
+All backend calls go through Next.js route handlers under `src/app/api`, so the browser only talks to the Next server and the API never needs CORS entries for the frontend. In production the same variable is named `API_BASE_URL` (Vercel project settings).
+
+### Run Both Locally
+
+Two terminals:
+
+```bash
+# terminal 1 - API on :5177 (applies migrations on startup)
+dotnet run --project GameHubApi/GameHubApi/GameHubApi.csproj
+
+# terminal 2 - storefront on :3000
+cd Frontend && npm run dev
+```
+
+Open `http://localhost:3000`. Swagger stays at `https://localhost:7023/swagger` / `http://localhost:5177/swagger`.
 
 ### Seed Data
 
@@ -236,7 +296,9 @@ dotnet run --project GameHubApi/GameHubApi/GameHubApi.csproj
 
 | Variable | Example | Purpose |
 |---|---|---|
-| `ConnectionStrings__DefaultConnection` | `Server=(localdb)\\mssqllocaldb;Database=GameHubDb;Trusted_Connection=True;` | Main database connection string. |
+| `ConnectionStrings__DefaultConnection` | `Server=(localdb)\\mssqllocaldb;Database=GameHubDb;Trusted_Connection=True;` | Main SQL Server connection string. |
+| `ConnectionStrings__PostgresConnection` | `Host=ep-xxx.neon.tech;Database=gamehub;Username=...;Password=...;SSL Mode=Require` | PostgreSQL (Neon) connection string. |
+| `Database__Provider` | `SqlServer` or `Postgres` | Selects the EF Core provider (default `SqlServer`). |
 | `JwtSettings__SecretKey` | `YourSuperSecretKeyHere_Minimum32Characters!` | Signs access and refresh tokens. |
 | `JwtSettings__Issuer` | `GameHubApi` | JWT issuer validation. |
 | `JwtSettings__Audience` | `GameHubReactApp` | JWT audience validation. |
@@ -245,7 +307,7 @@ dotnet run --project GameHubApi/GameHubApi/GameHubApi.csproj
 | `CloudinarySettings__CloudName` | `your-cloudinary-name` | Cloudinary media storage. |
 | `CloudinarySettings__ApiKey` | `your-cloudinary-api-key` | Cloudinary authentication. |
 | `CloudinarySettings__ApiSecret` | `your-cloudinary-api-secret` | Cloudinary authentication. |
-| `Frontend__BaseUrl` | `http://localhost:5173` | Used for payment callbacks and redirects. |
+| `Frontend__BaseUrl` | `http://localhost:3000` | Used for payment callbacks and redirects. |
 | `Razorpay__KeyId` | `rzp_test_XXXXXXXXXXXXXX` | Razorpay public key ID. |
 | `Razorpay__KeySecret` | `your-razorpay-key-secret` | Razorpay secret key for payment-link creation. |
 | `AllowedOrigins` | `https://gamehub.naheel.me,https://game-hub-fullstack.vercel.app` | CORS allow-list. Set as `AllowedOrigins__0`, `AllowedOrigins__1`, … (array) or a comma-separated string. |
@@ -255,15 +317,16 @@ dotnet run --project GameHubApi/GameHubApi/GameHubApi.csproj
 
 | Variable | Example | Purpose |
 |---|---|---|
-| `API_BASE_URL` | `https://your-backend.azurewebsites.net` | Vercel env var. Read at build time by `vercel.ts` (API proxy) and exposed to the client via `define` in `vite.config.js`. No `VITE_` prefix — avoids Vercel's public-env warning. |
-| `BACKEND_API_URL` | `https://localhost:7023` | Local dev only (`.env.local`). Target for the Vite dev-server proxy. |
+| `API_BASE_URL` | `https://gamehub1.azurewebsites.net` | Backend origin. Set in Vercel Project Settings (Production + Preview); read server-side by `src/lib/backend-url.ts` and the route handlers. |
+| `BACKEND_API_URL` | `http://localhost:5177` | Local override in `Frontend/.env.local`. Checked after `API_BASE_URL`; leave unset to use the deployed origin. |
 
-> The frontend uses relative `/api` paths with a fallback when `API_BASE_URL` is unset. All API routing in production is server-side (Vercel rewrites) — no backend URLs are hardcoded in source.
+> The frontend never calls the API from the browser. Pages and `src/app/api/**` route handlers proxy requests server-side and hold the auth cookies, so `/api` stays same-origin and no CORS entry is needed. `src/lib/backend-url.ts` is the single place that resolves the backend origin, and `/admin` is gated in `src/proxy.ts` (the real boundary remains `[Authorize(Roles="Admin")]` on the controllers).
 
 ### Local setup
 
-1. Copy `Frontend/.env.example` to `Frontend/.env.local` and set `BACKEND_API_URL`.
-2. Production: set `API_BASE_URL` in Vercel Project Settings → Environment Variables (Production + Preview).
+1. Backend: set `Database__Provider` and the matching connection string (or rely on `appsettings.Development.json`).
+2. Frontend: create `Frontend/.env.local` with `BACKEND_API_URL=http://localhost:5177`.
+3. Production: set `API_BASE_URL` in Vercel Project Settings → Environment Variables (Production + Preview).
 
 ## API Documentation
 
@@ -340,7 +403,7 @@ A practical Azure setup is:
 
 - Frontend on Azure Static Web Apps or Vercel.
 - Backend on Azure App Service.
-- Database on Azure SQL.
+- Database on Azure SQL or PostgreSQL (Neon) — pick one with `Database__Provider`.
 - Media on Cloudinary.
 
 Before deploying, set the production values for `ConnectionStrings__DefaultConnection`, `JwtSettings__SecretKey`, `Frontend__BaseUrl`, `Razorpay__KeySecret`, and `AllowedOrigins`.
@@ -348,25 +411,24 @@ Before deploying, set the production values for `ConnectionStrings__DefaultConne
 ## Project Structure
 
 ```text
-GameHub/
-├─ Frontend/
-│  ├─ src/
-│  │  ├─ components/
-│  │  ├─ contexts/
-│  │  ├─ pages/
-│  │  ├─ Services/
-│  │  └─ styles/
-│  ├─ vite.config.js
+GameHub-fullstack/
+├─ Frontend/                     # Next.js 16 App Router
+│  ├─ src/app/                   # storefront, admin, checkout, and /api route handlers
+│  ├─ src/components/            # catalog, cart, checkout, admin, layout, three
+│  ├─ src/lib/                   # backend URL, auth cookies, typed API clients
+│  ├─ src/proxy.ts               # /admin session gate
+│  ├─ next.config.ts
 │  └─ package.json
 └─ GameHubApi/
-   ├─ GameHub.slnx
+   ├─ GameHubApi.slnx
    ├─ GameHub.Application/
    ├─ GameHub.Domain/
-   ├─ GameHub.Infrastructure/
+   ├─ GameHub.Infrastructure/            # AppDbContext, services, SQL Server migrations
+   ├─ GameHub.Infrastructure.Migrations.Postgres/
+   ├─ GameHub.Infrastructure.Tests/      # xUnit, runs every scenario on both providers
    └─ GameHubApi/
       ├─ Controllers/
       ├─ Middleware/
-      ├─ Models/
       ├─ Properties/
       └─ Program.cs
 ```
@@ -436,7 +498,7 @@ This is a solo showcase project, but thoughtful improvements are welcome.
 
 - Razorpay documentation for the payment-link flow.
 - Microsoft Learn for ASP.NET Core, EF Core, and authentication guidance.
-- Tailwind CSS, Vite, React, Swashbuckle, FluentValidation, and Cloudinary for the underlying tooling.
+- Tailwind CSS, Next.js, React, Swashbuckle, FluentValidation, and Cloudinary for the underlying tooling.
 - Design inspiration from modern commerce systems and product-led storefronts.
 
 ## Author & Contact

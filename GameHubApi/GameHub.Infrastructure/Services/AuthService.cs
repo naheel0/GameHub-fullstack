@@ -23,8 +23,11 @@ namespace GameHub.Infrastructure.Services
         }
         public async Task<ApiResponse<AuthResponse>> RegisterAsync(RegisterRequest request)
         {
-            // soft-deleted addresses never block re-registration (match login's view)
-            if (await _context.Users.AnyAsync(u => u.Email == request.Email && !u.IsDeleted))
+            // soft-deleted addresses never block re-registration (match login's view).
+            // ToLower on both sides keeps the (case-insensitive on SQL Server,
+            // case-sensitive on Postgres) comparison behaving the same everywhere.
+            var email = request.Email.ToLower();
+            if (await _context.Users.AnyAsync(u => u.Email.ToLower() == email && !u.IsDeleted))
                 return ApiResponse<AuthResponse>.Fail(ExceptionMessages.EmailAlreadyRegistered, 400);
             if (request.Password != request.ConfirmPassword)
                 return ApiResponse<AuthResponse>.Fail(ExceptionMessages.PasswordsDoNotMatch, 400);
@@ -57,7 +60,8 @@ namespace GameHub.Infrastructure.Services
         }
         public async Task<ApiResponse<AuthResponse>> LoginAsync(LoginRequest request)
         {
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email && !u.IsDeleted);
+            var email = request.Email.ToLower();
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email && !u.IsDeleted);
             if (user == null || !PasswordHasher.Verify(request.Password, user.PasswordHash))
                 return ApiResponse<AuthResponse>.Fail(ExceptionMessages.InvalidEmailOrPassword, 401);
             if (user.AccountStatus == Domain.Enums.AccountStatus.Blocked)
@@ -106,9 +110,10 @@ namespace GameHub.Infrastructure.Services
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId && !u.IsDeleted)
                 ?? throw new NotFoundException(ExceptionMessages.UserNotFound, userId);
 
-            if (user.Email != request.Email)
+            if (!string.Equals(user.Email, request.Email, StringComparison.OrdinalIgnoreCase))
             {
-                var exists = await _context.Users.AnyAsync(u => u.Email == request.Email && u.Id != userId && !u.IsDeleted);
+                var email = request.Email.ToLower();
+                var exists = await _context.Users.AnyAsync(u => u.Email.ToLower() == email && u.Id != userId && !u.IsDeleted);
                 if (exists)
                     return ApiResponse<AuthResponse>.Fail(ExceptionMessages.EmailAlreadyRegistered, 400);
             }

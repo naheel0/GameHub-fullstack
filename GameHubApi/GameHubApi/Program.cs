@@ -212,6 +212,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<GameHub.Infrastructure.Data.AppDbContext>();
     try
     {
+        app.Logger.LogInformation("Database provider: {Provider}", db.Database.ProviderName);
         db.Database.Migrate();
     }
     catch (Exception ex)

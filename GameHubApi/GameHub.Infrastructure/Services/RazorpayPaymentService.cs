@@ -194,9 +194,7 @@ public class RazorpayPaymentService : IPaymentService
 
         if (!isValid)
         {
-            await using var failedTransaction = await _context.Database.BeginTransactionAsync();
-
-            try
+            await ExecuteInTransactionAsync(async () =>
             {
                 payment.Status = PaymentStatus.Failed;
 
@@ -205,13 +203,7 @@ public class RazorpayPaymentService : IPaymentService
                     await PurchaseItemsToCart(payment.Purchase.Items, userId);
 
                 await _context.SaveChangeAsync();
-                await failedTransaction.CommitAsync();
-            }
-            catch
-            {
-                await failedTransaction.RollbackAsync();
-                throw;
-            }
+            });
 
             throw new BusinessRuleException(ExceptionMessages.PaymentSignatureVerificationFailed);
         }
@@ -234,9 +226,7 @@ public class RazorpayPaymentService : IPaymentService
             }
         }
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-
-        try
+        await ExecuteInTransactionAsync(async () =>
         {
             payment.RazorpayPaymentId = request.RazorpayPaymentId;
             payment.RazorpaySignature = request.RazorpaySignature;
@@ -245,13 +235,7 @@ public class RazorpayPaymentService : IPaymentService
             payment.Purchase.Status = OrderStatus.Confirmed;
 
             await _context.SaveChangeAsync();
-            await transaction.CommitAsync();
-        }
-        catch
-        {
-            await transaction.RollbackAsync();
-            throw;
-        }
+        });
 
         return new PaymentVerificationDto
         {
@@ -309,9 +293,7 @@ public class RazorpayPaymentService : IPaymentService
         }
 
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-
-        try
+        await ExecuteInTransactionAsync(async () =>
         {
             var paymentRow = await _context.Payments.FirstOrDefaultAsync(p => p.PurchaseId == purchase.Id);
             if (paymentRow is null)
@@ -328,13 +310,7 @@ public class RazorpayPaymentService : IPaymentService
             purchase.Status = OrderStatus.Confirmed;
 
             await _context.SaveChangeAsync();
-            await transaction.CommitAsync();
-        }
-        catch
-        {
-            await transaction.RollbackAsync();
-            throw;
-        }
+        });
 
         return new PaymentVerificationDto
         {
@@ -437,18 +413,36 @@ public class RazorpayPaymentService : IPaymentService
         if (purchase?.Items == null || !purchase.Items.Any())
             return;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-        try
+        await ExecuteInTransactionAsync(async () =>
         {
             await PurchaseItemsToCart(purchase.Items, userId);
             await _context.SaveChangeAsync();
-            await transaction.CommitAsync();
-        }
-        catch
+        });
+    }
+
+    /// <summary>
+    /// Runs a unit of work inside a transaction created through the context's
+    /// execution strategy. Both providers enable retrying execution strategies
+    /// (SqlServer and Npgsql), and those reject user-initiated transactions that
+    /// bypass the strategy - this keeps checkout/payment writes identical on both.
+    /// </summary>
+    private async Task ExecuteInTransactionAsync(Func<Task> work)
+    {
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            await transaction.RollbackAsync();
-            throw;
-        }
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                await work();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        });
     }
 
     /// <summary>

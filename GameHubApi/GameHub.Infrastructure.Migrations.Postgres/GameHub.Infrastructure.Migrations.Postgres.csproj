@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    PostgreSQL migration history only. SQL Server migrations stay in
+    GameHub.Infrastructure/Migrations because existing databases already applied
+    them. A separate assembly is the only thing EF allows here: one assembly can
+    hold migrations for one provider, and mixing providers in a single assembly
+    makes "which migrations are pending" ambiguous.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GameHub.Infrastructure\GameHub.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

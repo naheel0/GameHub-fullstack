@@ -6,11 +6,8 @@ using GameHub.Application.DTOs.Orders;
 using GameHub.Application.Resources;
 using GameHub.Application.Services;
 using GameHub.Domain.Enums;
-using GameHub.Infrastructure.Data;
 using GameHub.Infrastructure.Extensions;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using System.Data;
 
 namespace GameHub.Infrastructure.Services
 {
@@ -94,13 +91,25 @@ namespace GameHub.Infrastructure.Services
         }
         public async Task<AdminUserDetailDto?> GetUserDetailAsync(int userId)
         {
-            var appDb = _context as AppDbContext;
-            if (appDb == null) throw new InvalidOperationException(ExceptionMessages.DatabaseConnectionUnavailable);
-            var results = await appDb.Database
-                .SqlQueryRaw<AdminUserDetailDto>("EXEC GetUserDetail @UserId", new SqlParameter("@UserId", userId))
-                .ToListAsync();
-
-            return results.FirstOrDefault();
+            // Provider-neutral replacement for the SQL Server-only GetUserDetail
+            // stored procedure (EXEC + SqlParameter could never run on Postgres).
+            return await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId && !u.IsDeleted)
+                .Select(u => new AdminUserDetailDto
+                {
+                    Id = u.Id,
+                    FirstName = u.FirstName,
+                    LastName = u.LastName ?? string.Empty,
+                    Email = u.Email,
+                    Phone = u.Phone,
+                    Role = u.Role.ToString(),
+                    Status = u.AccountStatus.ToString(),
+                    AddressCount = u.Addresses.Count(),
+                    OrderCount = u.PurchaseHistory.Count(),
+                    TotalSpent = u.PurchaseHistory.Select(p => (decimal?)p.Total).Sum() ?? 0m
+                })
+                .FirstOrDefaultAsync();
         }
         public async Task BlockUserAsync(int userId)
         {
