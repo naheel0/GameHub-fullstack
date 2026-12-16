@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import type { MetadataRoute } from "next";
 import { fetchAllGames } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
@@ -20,6 +21,10 @@ const STATIC_PATHS = [
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Per the docs, the sitemap function itself takes the directive; caching a
+  // helper it awaits instead rejects with "called after prerender ended".
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 3600, expire: 86_400 });
   const now = new Date();
   const priority = (path: string) =>
     path === "/" ? 1 : path === "/games" ? 0.8 : 0.5;
