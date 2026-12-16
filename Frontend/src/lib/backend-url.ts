@@ -12,11 +12,32 @@
  *  value and fell back to the hardcoded URL — which happened to be correct, so
  *  nothing appeared broken.
  */
+const FALLBACK_API_BASE =
+  "https://gamehub1-hsdtbxdcfvfva3fw.centralindia-01.azurewebsites.net";
+
+/** A host pasted without `https://` (or a placeholder like `[REDACTED]`)
+ *  makes fetch() throw `Invalid URL` at build time, which broke prerender.
+ *  Normalise what we can and fall back to the known-good origin otherwise. */
+export function normalizeApiBase(raw: string | undefined): string {
+  const configured = raw?.trim();
+  if (!configured) return FALLBACK_API_BASE;
+  const withScheme = /^https?:\/\//i.test(configured)
+    ? configured
+    : `https://${configured}`;
+  try {
+    const url = new URL(withScheme);
+    const isLocal = url.hostname === "localhost" || /^[\d.]+$/.test(url.hostname);
+    if (!isLocal && !url.hostname.includes(".")) return FALLBACK_API_BASE;
+    return withScheme.replace(/\/+$/, "");
+  } catch {
+    return FALLBACK_API_BASE;
+  }
+}
+
 function resolveApiBase(): string {
-  const configured =
-    process.env.API_BASE_URL?.trim() || process.env.BACKEND_API_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-  return "https://gamehub1-hsdtbxdcfvfva3fw.centralindia-01.azurewebsites.net";
+  return normalizeApiBase(
+    process.env.API_BASE_URL?.trim() || process.env.BACKEND_API_URL?.trim(),
+  );
 }
 
 export const API_BASE = resolveApiBase();
