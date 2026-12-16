@@ -239,27 +239,4 @@ app.UseAuthorization();
 app.UseOutputCache();
 app.MapControllers();
 
-// TEMPORARY diagnostic probe - reports which provider is live and why the
-// datastore is unreachable. Remove once production is verified.
-app.MapGet("/api/health/db", async (GameHub.Infrastructure.Data.AppDbContext db) =>
-{
-    try
-    {
-        await db.Database.OpenConnectionAsync();
-        await db.Database.CloseConnectionAsync();
-        return Results.Ok(new { provider = db.Database.ProviderName, canConnect = true });
-    }
-    catch (Exception ex)
-    {
-        return Results.Ok(new
-        {
-            provider = db.Database.ProviderName,
-            canConnect = false,
-            error = ex.GetType().FullName,
-            message = ex.Message,
-            inner = ex.InnerException?.Message
-        });
-    }
-});
-
 app.Run();
